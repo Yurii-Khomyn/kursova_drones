@@ -1,4 +1,3 @@
-import numpy as np
 from drone_nav.core.grid_map import GridMap, OCCUPIED, UNKNOWN
 
 
@@ -64,9 +63,3 @@ def test_inflation_at_border():
     g.data[0, 0] = OCCUPIED
     assert g.inflated(1.0).is_blocked((2, 0))
 
-
-def test_differs_on():
-    a, b = make(), make()
-    b.data[2, 2] = OCCUPIED
-    assert a.differs_on(b, [(2, 2)])
-    assert not a.differs_on(b, [(1, 1)])

@@ -1,4 +1,3 @@
-import math
 from drone_nav.core.dijkstra import plan, SQRT2
 from drone_nav.core.grid_map import GridMap, OCCUPIED
 

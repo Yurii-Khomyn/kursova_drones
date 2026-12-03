@@ -1,11 +1,11 @@
 import math
 import pytest
-from drone_nav.core.mission import (ROUTE_R09, targets_from_offsets, reach_error, is_reached,
+from drone_nav.core.mission import (targets_from_offsets, reach_error, is_reached,
                                     limited_speed, velocity_towards, WaypointSequence)
 
 
-def test_route_has_five_points():
-    assert len(ROUTE_R09) == 5 and ROUTE_R09[0] == (4.6, 0.5)
+def test_config_route_has_at_least_four_points(route_offsets):
+    assert len(route_offsets) >= 4  # FR-4
 
 
 def test_targets_formula():

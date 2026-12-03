@@ -19,10 +19,10 @@ class MetricsCollector:
     def add_plan(self, length_m, planning_ms, expanded, straight, diagonal, turns, is_replan):
         v = self.values
         if not is_replan:
-            v["planned_length_m"] = round(length_m, 3)
-            v["straight_moves"] = straight
-            v["diagonal_moves"] = diagonal
-            v["turns"] = turns
+            v["planned_length_m"] = round(v["planned_length_m"] + length_m, 3)
+            v["straight_moves"] += straight
+            v["diagonal_moves"] += diagonal
+            v["turns"] += turns
         else:
             v["replans"] += 1
         v["planning_time_ms"] += round(planning_ms, 3)

@@ -85,9 +85,3 @@ class GridMap:
         return GridMap(self.width, self.height, self.resolution,
                        self.origin_x, self.origin_y, new_data)
 
-    def differs_on(self, other, cells):
-        """Чи відрізняється стан заданих клітин між двома картами."""
-        for cell in cells:
-            if self.is_blocked(cell) != other.is_blocked(cell):
-                return True
-        return False

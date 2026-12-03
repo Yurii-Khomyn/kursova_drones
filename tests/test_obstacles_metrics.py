@@ -1,20 +1,20 @@
 import math
 from drone_nav.core import obstacles as ob
 from drone_nav.core.metrics import MetricsCollector, append_csv, FIELDS
-from drone_nav.core.mission import ROUTE_R09
 from drone_nav.core.grid_map import GridMap
 from drone_nav.core.dijkstra import plan
 
-ROUTE = [(0.0, 0.0)] + [(-dx, -dy) for dx, dy in ROUTE_R09]
 
 
-def test_seed_reproducible_and_different():
+def test_seed_reproducible_and_different(route):
+    ROUTE = route
     a = ob.generate(ROUTE, 3, seed=1)
     assert a == ob.generate(ROUTE, 3, seed=1)
     assert a != ob.generate(ROUTE, 3, seed=2)
 
 
-def test_constraints_respected():
+def test_constraints_respected(route):
+    ROUTE = route
     for seed in range(30):
         obs = ob.generate(ROUTE, 3, seed)
         assert len(obs) == 3
@@ -43,8 +43,9 @@ def test_bounds_and_sdf():
     assert len(sdf) == 1 and "obstacle_0" in sdf[0] and "<size>0.4 0.6" in sdf[0]
 
 
-def test_path_always_exists_with_random_obstacles():
+def test_path_always_exists_with_random_obstacles(route):
     """Інтеграційна перевірка: випадкові перешкоди не відрізають дрон від цілі."""
+    ROUTE = route
     for seed in range(20):
         g = GridMap.empty(160, 100, 0.1, origin_x=-9.0, origin_y=-5.0)
         for o in ob.generate(ROUTE, 3, seed):
@@ -57,7 +58,8 @@ def test_path_always_exists_with_random_obstacles():
 
 def test_metrics_collector(tmp_path):
     m = MetricsCollector(0.8)
-    m.add_plan(10.0, 12.5, 400, 20, 5, 3, is_replan=False)
+    m.add_plan(6.0, 7.5, 200, 12, 3, 2, is_replan=False)   # відрізок 1
+    m.add_plan(4.0, 5.0, 200, 8, 2, 1, is_replan=False)    # відрізок 2
     m.add_plan(4.0, 7.5, 100, 8, 2, 1, is_replan=True)
     for p in [(0, 0), (3, 4)]:
         m.add_position(p)
@@ -69,6 +71,7 @@ def test_metrics_collector(tmp_path):
     m.add_point_error(0.05)
     row = m.finish(55.123, True)
     assert row["replans"] == 1 and row["expanded_cells"] == 500 and row["planning_time_ms"] == 20.0
+    assert row["straight_moves"] == 20 and row["diagonal_moves"] == 5 and row["turns"] == 3
     assert row["planned_length_m"] == 10.0 and row["travelled_m"] == 5.0
     assert row["min_obstacle_distance_m"] == 0.9 and row["max_point_error_m"] == 0.1
     assert row["success"] == "так"
