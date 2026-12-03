@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+build/
+install/
+log/
+*.tlog
+*.tlog.raw
+eeprom.bin
+*.bag
+*.mp4
+results/*.csv

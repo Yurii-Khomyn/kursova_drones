@@ -1,0 +1,22 @@
+# Варіант 51: маршрут R09, алгоритм D (Dijkstra, 8 сусідів, h=0)
+mission:
+  route_offsets: [[4.6, 0.5], [6.4, -1.4], [8.2, -0.4], [7.0, 0.8], [4.6, 1.4]]
+  takeoff_altitude: 2.0
+  point_tolerance: 0.20
+  mission_timeout_s: 300.0
+  leg_timeout_s: 60.0
+planner:
+  algorithm: dijkstra
+  safety_margin: 0.5
+  smoothing: until_stable      # off | once | until_stable
+  unknown_blocked: false
+  replan_timeout_s: 10.0
+follower:
+  max_speed: 0.8               # досліджуваний параметр: 0.6 / 0.8 / 1.0
+  slowdown_gain: 1.0
+  command_rate_hz: 10.0
+  critical_lidar_distance: 0.35
+obstacles:
+  static_count: 2
+  dynamic_count: 1
+  seed: -1                     # -1 = випадковий при кожному старті (значення записується в журнал)
