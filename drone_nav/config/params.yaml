@@ -10,6 +10,7 @@ planner:
   safety_margin: 0.5
   smoothing: until_stable      # off | once | until_stable
   unknown_blocked: false
+  max_goal_shift: 1.0         # макс. зсув точки, що потрапила в стіну або безпечну зону, м
   replan_timeout_s: 10.0
 follower:
   max_speed: 0.8               # досліджуваний параметр: 0.6 / 0.8 / 1.0
