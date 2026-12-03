@@ -62,4 +62,3 @@ def test_inflation_at_border():
     g = make()
     g.data[0, 0] = OCCUPIED
     assert g.inflated(1.0).is_blocked((2, 0))
-

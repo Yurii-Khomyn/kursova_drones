@@ -84,4 +84,3 @@ class GridMap:
         new_data[result] = OCCUPIED
         return GridMap(self.width, self.height, self.resolution,
                        self.origin_x, self.origin_y, new_data)
-
