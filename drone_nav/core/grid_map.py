@@ -84,3 +84,24 @@ class GridMap:
         new_data[result] = OCCUPIED
         return GridMap(self.width, self.height, self.resolution,
                        self.origin_x, self.origin_y, new_data)
+
+    def overlay(self, source, occupied_threshold=50):
+        """Переносить карту SLAM (іншої роздільності й розміру) на цю сітку.
+
+        Клітина цієї сітки стає зайнятою, якщо в неї потрапляє хоч одна зайнята клітина
+        джерела, і вільною, якщо всі відомі клітини джерела в ній вільні.
+        """
+        rows, cols = np.nonzero(source.data >= 0)
+        if rows.size == 0:
+            return
+        xs = source.origin_x + (cols + 0.5) * source.resolution
+        ys = source.origin_y + (rows + 0.5) * source.resolution
+        tc = np.floor((xs - self.origin_x) / self.resolution).astype(int)
+        tr = np.floor((ys - self.origin_y) / self.resolution).astype(int)
+        inside = (tc >= 0) & (tc < self.width) & (tr >= 0) & (tr < self.height)
+        tc, tr = tc[inside], tr[inside]
+        values = source.data[rows[inside], cols[inside]]
+        free = values < occupied_threshold
+        self.data[tr[free], tc[free]] = np.where(
+            self.data[tr[free], tc[free]] == OCCUPIED, OCCUPIED, FREE)
+        self.data[tr[~free], tc[~free]] = OCCUPIED

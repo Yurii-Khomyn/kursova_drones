@@ -28,21 +28,42 @@ def nearest_reachable_goal(grid, start, goal, max_shift_m, unknown_blocked=False
     """Повертає ціль без змін, якщо вона досяжна; інакше найближчу досяжну клітину
     в радіусі max_shift_m; None, якщо такої немає.
 
-    toward — клітина наступної точки маршруту: з однаково близьких кандидатів береться
-    той, що лежить у бік продовження маршруту (а не за стіною позаду).
+    toward - клітина наступної точки маршруту: серед кандидатів, не далших за найближчий
+    більш ніж на одну клітину, береться той, що лежить у бік продовження маршруту
+    (а не за стіною позаду).
     """
     reachable = reachable_cells(grid, start, unknown_blocked)
     if goal in reachable:
         return goal
     radius = int(math.ceil(max_shift_m / grid.resolution))
-    best, best_key = None, (math.inf, math.inf)
+    candidates = []
     for dr in range(-radius, radius + 1):
         for dc in range(-radius, radius + 1):
             cell = (goal[0] + dc, goal[1] + dr)
-            dist = round(math.hypot(dc, dr) * grid.resolution, 6)
-            if dist > max_shift_m or cell not in reachable:
-                continue
-            key = (dist, math.dist(cell, toward) if toward else 0.0)
-            if key < best_key:
-                best, best_key = cell, key
-    return best
+            shift = math.hypot(dc, dr) * grid.resolution
+            if shift <= max_shift_m + 1e-9 and cell in reachable:
+                candidates.append((shift, cell))
+    if not candidates:
+        return None
+    best_shift = min(shift for shift, _ in candidates)
+    near = [(shift, cell) for shift, cell in candidates if shift <= best_shift + grid.resolution]
+    if toward is None:
+        return min(near)[1]
+    return min(near, key=lambda item: (math.dist(item[1], toward), item[0]))[1]
+
+
+def nearest_free_cell(grid, cell, max_shift_m, unknown_blocked=False):
+    """Найближча вільна клітина (для старту, якщо дрон опинився в безпечній зоні)."""
+    if not grid.is_blocked(cell, unknown_blocked):
+        return cell
+    radius = int(math.ceil(max_shift_m / grid.resolution))
+    candidates = [
+        (math.hypot(dc, dr), (cell[0] + dc, cell[1] + dr))
+        for dr in range(-radius, radius + 1)
+        for dc in range(-radius, radius + 1)
+        if math.hypot(dc, dr) * grid.resolution <= max_shift_m
+    ]
+    for _, candidate in sorted(candidates):
+        if not grid.is_blocked(candidate, unknown_blocked):
+            return candidate
+    return None

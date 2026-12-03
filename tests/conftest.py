@@ -3,13 +3,14 @@ from pathlib import Path
 import pytest
 import yaml
 
-CONFIG = Path(__file__).resolve().parents[1] / "drone_nav" / "config" / "params.yaml"
+CONFIG = Path(__file__).resolve().parents[1] / "config" / "params.yaml"
 
 
 @pytest.fixture
 def route_offsets():
     with open(CONFIG, encoding="utf-8") as f:
-        return [tuple(p) for p in yaml.safe_load(f)["mission"]["route_offsets"]]
+        flat = yaml.safe_load(f)["/**"]["ros__parameters"]["route_offsets"]
+    return list(zip(flat[0::2], flat[1::2]))
 
 
 @pytest.fixture

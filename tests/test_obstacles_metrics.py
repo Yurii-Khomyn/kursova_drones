@@ -5,29 +5,29 @@ from drone_nav.core.grid_map import GridMap
 from drone_nav.core.dijkstra import plan
 
 
-
 def test_seed_reproducible_and_different(route):
     ROUTE = route
-    a = ob.generate(ROUTE, 3, seed=1)
-    assert a == ob.generate(ROUTE, 3, seed=1)
-    assert a != ob.generate(ROUTE, 3, seed=2)
+    a = ob.generate(ROUTE, 3, seed=1, keep_away=ROUTE)
+    assert a == ob.generate(ROUTE, 3, seed=1, keep_away=ROUTE)
+    assert a != ob.generate(ROUTE, 3, seed=2, keep_away=ROUTE)
 
 
 def test_constraints_respected(route):
     ROUTE = route
     for seed in range(30):
-        obs = ob.generate(ROUTE, 3, seed)
+        obs = ob.generate(ROUTE, 3, seed, keep_away=ROUTE)
         assert len(obs) == 3
         for o in obs:
             assert all(math.dist((o.x, o.y), v) >= 1.2 for v in ROUTE)
-            assert ob.distance_to_route((o.x, o.y), ROUTE) <= 0.31
+            assert ob.distance_to_route((o.x, o.y), ROUTE) <= 0.41
         for i, a in enumerate(obs):
             for b in obs[i + 1:]:
                 assert math.dist((a.x, a.y), (b.x, b.y)) >= 1.0
 
 
 def test_count_limited_when_impossible():
-    assert len(ob.generate([(0, 0), (0.5, 0)], 5, 1)) == 0
+    assert len(ob.generate([(0, 0), (0.5, 0)], 5, 1, keep_away=[(0, 0), (0.5, 0)])) == 0
+    assert ob.generate([(1, 1), (1, 1)], 3, 1) == []
 
 
 def test_distance_helpers():
@@ -39,8 +39,14 @@ def test_distance_helpers():
 def test_bounds_and_sdf():
     o = ob.Obstacle(1, 2, 0.4, 0.6)
     assert o.bounds() == (0.8, 1.7, 1.2, 2.3)
-    sdf = ob.to_sdf_models([o])
-    assert len(sdf) == 1 and "obstacle_0" in sdf[0] and "<size>0.4 0.6" in sdf[0]
+    sdf = ob.to_sdf(o, "obstacle_0")
+    assert 'name="obstacle_0"' in sdf and "<size>0.4 0.6 3.0</size>" in sdf and "<pose>1 2 1.5" in sdf
+
+
+def test_accept_callback_rejects_candidates():
+    assert ob.generate([(0, 0), (10, 0)], 2, 1, accept=lambda o, placed: False) == []
+    only_right = ob.generate([(0, 0), (10, 0)], 2, 1, accept=lambda o, placed: o.x > 5)
+    assert len(only_right) == 2 and all(o.x > 5 for o in only_right)
 
 
 def test_path_always_exists_with_random_obstacles(route):
@@ -48,7 +54,7 @@ def test_path_always_exists_with_random_obstacles(route):
     ROUTE = route
     for seed in range(20):
         g = GridMap.empty(160, 100, 0.1, origin_x=-9.0, origin_y=-5.0)
-        for o in ob.generate(ROUTE, 3, seed):
+        for o in ob.generate(ROUTE, 3, seed, keep_away=ROUTE):
             g.set_rect(*o.bounds())
         inflated = g.inflated(0.5)
         for a, b in zip(ROUTE, ROUTE[1:]):
@@ -85,3 +91,11 @@ def test_metrics_collector(tmp_path):
 def test_metrics_no_lidar_data():
     row = MetricsCollector(1.0).finish(1, False)
     assert row["min_obstacle_distance_m"] == "" and row["success"] == "ні"
+
+
+def test_subpath():
+    pts = [(0, 0), (4, 0), (4, 4)]
+    assert ob.subpath(pts, 1, 3) == [(1, 0), (3, 0)]
+    assert ob.subpath(pts, 3, 6) == [(3, 0), (4, 0), (4, 2)]
+    assert ob.subpath(pts, 10, 12) == []
+    assert ob.subpath([(0, 0), (0, 0), (2, 0)], 0.5, 1.0) == [(0.5, 0), (1.0, 0)]

@@ -1,0 +1,39 @@
+"""Запуск усієї системи однією командою: Gazebo (maze) + ArduPilot SITL + Cartographer + вузли місії."""
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def include(package, launch_file, arguments=None):
+    path = os.path.join(get_package_share_directory(package), "launch", launch_file)
+    return IncludeLaunchDescription(PythonLaunchDescriptionSource(path),
+                                    launch_arguments=(arguments or {}).items())
+
+
+def generate_launch_description():
+    params = os.path.join(get_package_share_directory("drone_nav"), "config", "params.yaml")
+    overrides = {name: LaunchConfiguration(name) for name in
+                 ("max_speed", "seed", "static_obstacles", "dynamic_obstacles", "results_csv")}
+
+    def node(executable):
+        return Node(package="drone_nav", executable=executable, output="screen",
+                    parameters=[params, overrides])
+
+    return LaunchDescription([
+        DeclareLaunchArgument("max_speed", default_value="0.8"),
+        DeclareLaunchArgument("seed", default_value="-1"),
+        DeclareLaunchArgument("static_obstacles", default_value="2"),
+        DeclareLaunchArgument("dynamic_obstacles", default_value="1"),
+        DeclareLaunchArgument("results_csv", default_value="~/kursova_results/results.csv"),
+        include("ardupilot_gz_bringup", "iris_maze.launch.py", {"lidar_dim": "2", "rviz": "false"}),
+        include("ardupilot_cartographer", "cartographer.launch.py"),
+        node("planner_node"),
+        node("obstacle_spawner"),
+        # Місія стартує, коли симулятор і SITL уже піднялися; далі вона сама чекає сервісів.
+        TimerAction(period=10.0, actions=[node("mission_node")]),
+    ])

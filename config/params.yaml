@@ -1,0 +1,37 @@
+# Варіант 51: маршрут R09, алгоритм D (Dijkstra, 8 сусідів, h = 0).
+# Спільні параметри для всіх вузлів пакета drone_nav.
+/**:
+  ros__parameters:
+    # --- місія ---
+    route_offsets: [4.6, 0.5, 6.4, -1.4, 8.2, -0.4, 7.0, 0.8, 4.6, 1.4]  # пари (dx, dy), м
+    takeoff_altitude: 2.0
+    point_tolerance: 0.20
+    mission_timeout_s: 420.0
+    leg_timeout_s: 150.0
+    data_timeout_s: 2.0
+    results_csv: "~/kursova_results/results.csv"
+    require_obstacles_ready: true
+    # --- планувальник ---
+    algorithm: "dijkstra"
+    safety_margin: 0.5
+    smoothing: "until_stable"        # off | once | until_stable
+    max_goal_shift: 1.0              # макс. зсув точки, що потрапила в стіну або безпечну зону, м
+    unknown_blocked: false           # невідомі клітини вважаються вільними (карта ще будується)
+    plan_bounds: [-11.0, -11.0, 11.0, 11.0]
+    plan_resolution: 0.1
+    replan_period_s: 1.0
+    replan_timeout_s: 15.0
+    # --- виконання шляху ---
+    max_speed: 0.8                   # досліджуваний параметр: 0.6 / 0.8 / 1.0
+    slowdown_gain: 1.0
+    command_rate_hz: 10.0
+    critical_distance: 0.35          # зупинка, якщо LiDAR бачить перешкоду ближче (у напрямку руху)
+    stop_sector_deg: 30.0
+    # --- перешкоди ---
+    world_name: "maze"
+    world_sdf: ""                    # порожньо = maze.sdf з ardupilot_gz_gazebo
+    seed: -1                         # -1 = випадковий при кожному старті (пишеться в журнал)
+    static_obstacles: 2
+    dynamic_obstacles: 1
+    dynamic_on_leg: 1                # на якому відрізку з'являється перешкода під час польоту
+    dynamic_trigger_m: 2.0           # скільки пролетіти відрізком, перш ніж вона з'явиться

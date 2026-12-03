@@ -12,3 +12,4 @@ eeprom.bin
 *.bag
 *.mp4
 results/*.csv
+mav*.parm

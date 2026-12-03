@@ -42,3 +42,13 @@ def test_no_candidate_within_radius():
     g = GridMap.empty(11, 10, 1.0)
     g.data[:, 4:7] = OCCUPIED
     assert nearest_reachable_goal(g, (0, 0), (6, 3), 1.0) is None
+
+
+def test_nearest_free_cell():
+    from drone_nav.core.goal_adjust import nearest_free_cell
+    g = corridor()
+    assert nearest_free_cell(g, (0, 0), 1.0) == (0, 0)
+    assert nearest_free_cell(g, (5, 3), 1.0) in {(4, 3), (6, 3)}
+    full = GridMap.empty(5, 5, 1.0)
+    full.data[:] = OCCUPIED
+    assert nearest_free_cell(full, (2, 2), 1.0) is None
