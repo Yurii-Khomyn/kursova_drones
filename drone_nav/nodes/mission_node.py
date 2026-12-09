@@ -55,6 +55,7 @@ class MissionNode(Node):
         self.data_timeout = p("data_timeout_s", 2.0).value
         self.replan_timeout = p("replan_timeout_s", 15.0).value
         self.prearm_timeout = p("prearm_timeout_s", 120.0).value
+        self.max_goal_shift = p("max_goal_shift", 1.0).value
         self.critical_distance = p("critical_distance", 0.35).value
         self.stop_sector = math.radians(p("stop_sector_deg", 30.0).value)
         self.results_csv = os.path.expanduser(p("results_csv", "~/kursova_results/results.csv").value)
@@ -324,7 +325,13 @@ class MissionNode(Node):
             return
         self.wait_started = time.monotonic()
         if reach_error(self.position, self.path_goal) <= self.tolerance:
-            self.waypoint_reached()
+            if self.path_is_partial():
+                self.stop()
+                self.get_logger().info("Intermediate point reached, requesting a path on the updated map")
+                self.state = State.HOLD
+                self.send_goal()
+            else:
+                self.waypoint_reached()
             return
         if self.obstacle_ahead():
             self.stop()
@@ -333,6 +340,11 @@ class MissionNode(Node):
             self.send_goal()
             return
         self.send_velocity(*self.follower.command(self.position))
+
+    def path_is_partial(self):
+        """Шлях закінчується далі від цілі, ніж дозволений зсув: це проміжна точка, а не ціль."""
+        target = self.targets[self.leg]
+        return reach_error(self.path_goal, target) > self.max_goal_shift + 0.15
 
     def obstacle_ahead(self):
         heading = self.follower.heading(self.position)

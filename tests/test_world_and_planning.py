@@ -98,3 +98,23 @@ def test_r09_in_maze_point_in_wall_is_shifted(route_offsets, offsets_index):
         if i == 3:
             assert leg.goal_shift > 0.5 and leg.goal[0] > -7.0
     assert 40 < total < 70
+
+
+def test_plan_leg_partial_when_goal_behind_wall():
+    g = GridMap.empty(60, 30, 0.1)
+    g.data[:, 30] = OCCUPIED  # суцільна стіна x = 3.0
+    assert not plan_leg(g, (0.5, 1.5), (5.5, 1.5), margin=0.3).found
+    leg = plan_leg(g, (0.5, 1.5), (5.5, 1.5), margin=0.3, allow_partial=True)
+    assert leg.found and leg.partial and 2.4 < leg.goal[0] < 3.0
+
+
+def test_plan_leg_partial_fails_when_already_closest():
+    g = GridMap.empty(60, 30, 0.1)
+    g.data[:, 30] = OCCUPIED
+    leg = plan_leg(g, (2.65, 1.55), (5.5, 1.55), margin=0.3, allow_partial=True)
+    assert not leg.found and leg.reason == "goal unreachable"
+
+
+def test_plan_leg_reachable_goal_is_not_partial():
+    leg = plan_leg(GridMap.empty(50, 50, 0.1), (0.5, 0.5), (4.0, 0.5), margin=0.3, allow_partial=True)
+    assert leg.found and not leg.partial

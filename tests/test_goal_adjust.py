@@ -52,3 +52,11 @@ def test_nearest_free_cell():
     full = GridMap.empty(5, 5, 1.0)
     full.data[:] = OCCUPIED
     assert nearest_free_cell(full, (2, 2), 1.0) is None
+
+
+def test_closest_reachable_cell():
+    from drone_nav.core.goal_adjust import closest_reachable_cell
+    g = GridMap.empty(11, 10, 1.0)
+    g.data[:, 5] = OCCUPIED  # стіна без проходу
+    assert closest_reachable_cell(g, (0, 0), (9, 3)) == (4, 3)
+    assert closest_reachable_cell(g, (5, 0), (9, 3)) is None

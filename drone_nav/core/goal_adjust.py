@@ -52,6 +52,15 @@ def nearest_reachable_goal(grid, start, goal, max_shift_m, unknown_blocked=False
     return min(near, key=lambda item: (math.dist(item[1], toward), item[0]))[1]
 
 
+def closest_reachable_cell(grid, start, goal, unknown_blocked=False):
+    """Досяжна клітина, найближча до цілі (без обмеження відстані) - проміжна ціль,
+    коли до самої цілі шляху на поточній карті ще немає."""
+    reachable = reachable_cells(grid, start, unknown_blocked)
+    if not reachable:
+        return None
+    return min(reachable, key=lambda cell: (math.dist(cell, goal), cell))
+
+
 def nearest_free_cell(grid, cell, max_shift_m, unknown_blocked=False):
     """Найближча вільна клітина (для старту, якщо дрон опинився в безпечній зоні)."""
     if not grid.is_blocked(cell, unknown_blocked):

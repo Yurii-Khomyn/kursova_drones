@@ -10,6 +10,7 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 
 from drone_nav.core.grid_map import GridMap, UNKNOWN
+from drone_nav.core.obstacles import subpath
 from drone_nav.core.planning import plan_leg
 from drone_nav.core.safety import path_blocked
 
@@ -27,6 +28,8 @@ class PlannerNode(Node):
         self.unknown_blocked = p("unknown_blocked", False).value
         self.bounds = list(p("plan_bounds", [-11.0, -11.0, 11.0, 11.0]).value)
         self.resolution = p("plan_resolution", 0.1).value
+        self.lookahead = p("replan_lookahead_m", 4.0).value
+        self.allow_partial = p("allow_partial_path", True).value
 
         self.slam_map = None
         self.map_changed = False
@@ -68,7 +71,8 @@ class PlannerNode(Node):
         elif self.map_changed:
             self.map_changed = False
             grid = self.planning_grid()
-            if grid is not None and path_blocked(grid.inflated(self.margin * 0.9), self.remaining_path()):
+            ahead = subpath(self.remaining_path(), 0.0, self.lookahead)
+            if grid is not None and len(ahead) > 1 and path_blocked(grid.inflated(self.margin * 0.9), ahead):
                 self.get_logger().warn("Path blocked on updated map, replanning")
                 self.plan()
 
@@ -96,7 +100,8 @@ class PlannerNode(Node):
         leg = plan_leg(grid, self.position, (goal.x, goal.y), margin=self.margin,
                        smoothing=self.smoothing, max_goal_shift=self.max_goal_shift,
                        next_xy=(nxt.x, nxt.y) if nxt else None,
-                       unknown_blocked=self.unknown_blocked, algorithm=self.algorithm)
+                       unknown_blocked=self.unknown_blocked, algorithm=self.algorithm,
+                       allow_partial=self.allow_partial)
         self.path_points = leg.points if leg.found else None
         self.publish(leg, is_replan=self.goal_planned)
         self.goal_planned = self.goal_planned or leg.found
@@ -117,13 +122,16 @@ class PlannerNode(Node):
             "length": round(leg.length, 3), "planning_ms": round(leg.planning_ms, 1),
             "expanded": leg.expanded, "straight": leg.straight_moves,
             "diagonal": leg.diagonal_moves, "turns": leg.turns,
-            "goal": leg.goal, "goal_shift": leg.goal_shift,
+            "goal": leg.goal, "goal_shift": leg.goal_shift, "partial": leg.partial,
         }
         self.stats_pub.publish(String(data=json.dumps(stats)))
         if not leg.found:
             self.get_logger().warn(f"No path: {leg.reason}")
             return
-        if leg.goal_shift > 0:
+        if leg.partial:
+            self.get_logger().warn(f"No path to the waypoint on the current map yet, flying to the "
+                                   f"closest reachable point ({leg.goal[0]:.2f}, {leg.goal[1]:.2f})")
+        elif leg.goal_shift > 0:
             self.get_logger().warn(f"Waypoint is unreachable (wall or safety zone), shifted by "
                                    f"{leg.goal_shift:.2f} m to ({leg.goal[0]:.2f}, {leg.goal[1]:.2f})")
         self.get_logger().info(f"{'Replanned' if is_replan else 'Planned'}: {leg.length:.2f} m, "
