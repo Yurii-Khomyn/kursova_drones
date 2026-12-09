@@ -4,6 +4,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -13,6 +14,25 @@ def include(package, launch_file, arguments=None):
     path = os.path.join(get_package_share_directory(package), "launch", launch_file)
     return IncludeLaunchDescription(PythonLaunchDescriptionSource(path),
                                     launch_arguments=(arguments or {}).items())
+
+
+def slam_nodes():
+    """Cartographer із власним конфігом (IMU увімкнено) замість стандартного з ardupilot_cartographer."""
+    share = get_package_share_directory("drone_nav")
+    rviz_config = os.path.join(get_package_share_directory("ardupilot_cartographer"), "rviz",
+                               "cartographer.rviz")
+    sim_time = {"use_sim_time": True}
+    return [
+        Node(package="cartographer_ros", executable="cartographer_node", output="screen",
+             parameters=[sim_time],
+             arguments=["-configuration_directory", os.path.join(share, "config"),
+                        "-configuration_basename", "cartographer_imu.lua"],
+             remappings=[("/imu", "/imu"), ("/odom", "/odometry")]),
+        Node(package="cartographer_ros", executable="cartographer_occupancy_grid_node",
+             parameters=[sim_time, {"resolution": 0.05}]),
+        Node(package="rviz2", executable="rviz2", arguments=["-d", rviz_config],
+             condition=IfCondition(LaunchConfiguration("rviz"))),
+    ]
 
 
 def generate_launch_description():
@@ -30,8 +50,9 @@ def generate_launch_description():
         DeclareLaunchArgument("static_obstacles", default_value="2"),
         DeclareLaunchArgument("dynamic_obstacles", default_value="1"),
         DeclareLaunchArgument("results_csv", default_value="~/kursova_results/results.csv"),
+        DeclareLaunchArgument("rviz", default_value="true"),
         include("ardupilot_gz_bringup", "iris_maze.launch.py", {"lidar_dim": "2", "rviz": "false"}),
-        include("ardupilot_cartographer", "cartographer.launch.py"),
+        *slam_nodes(),
         node("planner_node"),
         node("obstacle_spawner"),
         # Місія стартує, коли симулятор і SITL уже піднялися; далі вона сама чекає сервісів.

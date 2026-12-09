@@ -2,3 +2,4 @@
 mission_node = drone_nav.nodes.mission_node:main
 obstacle_spawner = drone_nav.nodes.obstacle_spawner:main
 planner_node = drone_nav.nodes.planner_node:main
+save_map = drone_nav.nodes.save_map:main
