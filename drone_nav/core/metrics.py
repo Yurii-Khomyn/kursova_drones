@@ -28,10 +28,15 @@ class MetricsCollector:
         v["planning_time_ms"] += round(planning_ms, 3)
         v["expanded_cells"] += expanded
 
-    def add_position(self, xy):
-        if self._last_position is not None:
-            self.values["travelled_m"] += math.dist(self._last_position, xy)
-        self._last_position = xy
+    def add_position(self, xy, min_step=0.05):
+        """Пройдена відстань; кроки менші за min_step (шум позиції під час зависання) не рахуються."""
+        if self._last_position is None:
+            self._last_position = xy
+            return
+        step = math.dist(self._last_position, xy)
+        if step >= min_step:
+            self.values["travelled_m"] += step
+            self._last_position = xy
 
     def add_lidar_min(self, distance):
         if math.isfinite(distance) and distance > 0.05:

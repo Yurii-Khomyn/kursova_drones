@@ -25,6 +25,7 @@ setup(
             "planner_node = drone_nav.nodes.planner_node:main",
             "mission_node = drone_nav.nodes.mission_node:main",
             "obstacle_spawner = drone_nav.nodes.obstacle_spawner:main",
+            "save_map = drone_nav.nodes.save_map:main",
         ],
     },
 )

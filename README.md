@@ -52,6 +52,12 @@
 
 Скрипт друкує таблицю (Markdown) і зберігає `~/kursova_results/results.png`.
 
+Знімок карти SLAM із поточним шляхом, точками P1–P5 і дроном (у будь-який момент польоту):
+
+    ros2 run drone_nav save_map
+
+Файл зберігається як `~/kursova_results/map_ГГХХСС.png`.
+
 ## Тести
 
     cd ~/kursova_ws/src/kursova_drones

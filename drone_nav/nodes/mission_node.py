@@ -116,7 +116,7 @@ class MissionNode(Node):
         self.pose = msg.pose
         self.pose_time = time.monotonic()
         if self.mission_started is not None and self.state not in (State.DONE, State.FAILED):
-            self.metrics.add_position(self.position)
+            self.metrics.add_position((msg.pose.position.x, msg.pose.position.y))  # фізична відстань
         self.log_map_offset()
 
     def log_map_offset(self):

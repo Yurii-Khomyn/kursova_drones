@@ -1,4 +1,5 @@
 """Повний цикл планування одного відрізка маршруту, незалежний від ROS."""
+import math
 import time
 from dataclasses import dataclass, field
 
@@ -29,7 +30,7 @@ class LegPlan:
 
 def plan_leg(grid, start_xy, goal_xy, *, margin, smoothing="until_stable",
              max_goal_shift=1.0, next_xy=None, unknown_blocked=False, algorithm="dijkstra",
-             allow_partial=False):
+             allow_partial=False, min_progress=0.5):
     started = time.perf_counter()
     inflated = grid.inflated(margin)
     start = nearest_free_cell(inflated, grid.world_to_cell(*start_xy), margin + grid.resolution,
@@ -43,7 +44,7 @@ def plan_leg(grid, start_xy, goal_xy, *, margin, smoothing="until_stable",
     if goal is None and allow_partial:
         # До цілі шляху ще немає: летимо до найближчої досяжної точки, оглядаємо нову ділянку.
         goal = closest_reachable_cell(inflated, start, inflated.world_to_cell(*goal_xy), unknown_blocked)
-        if goal == start:
+        if goal is not None and math.dist(inflated.cell_to_world(goal), start_xy) < min_progress:
             goal = None  # ближче підлетіти вже не можна
         partial = goal is not None
     if goal is None:

@@ -67,7 +67,7 @@ def test_metrics_collector(tmp_path):
     m.add_plan(6.0, 7.5, 200, 12, 3, 2, is_replan=False)   # відрізок 1
     m.add_plan(4.0, 5.0, 200, 8, 2, 1, is_replan=False)    # відрізок 2
     m.add_plan(4.0, 7.5, 100, 8, 2, 1, is_replan=True)
-    for p in [(0, 0), (3, 4)]:
+    for p in [(0, 0), (0.01, 0.0), (3, 4), (3.02, 4.0)]:  # дрібні кроки - шум, не рахуються
         m.add_position(p)
     m.add_lidar_min(0.02)  # шум відкидається
     m.add_lidar_min(float("inf"))

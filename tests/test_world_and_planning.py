@@ -111,7 +111,7 @@ def test_plan_leg_partial_when_goal_behind_wall():
 def test_plan_leg_partial_fails_when_already_closest():
     g = GridMap.empty(60, 30, 0.1)
     g.data[:, 30] = OCCUPIED
-    leg = plan_leg(g, (2.65, 1.55), (5.5, 1.55), margin=0.3, allow_partial=True)
+    leg = plan_leg(g, (2.45, 1.55), (5.5, 1.55), margin=0.3, allow_partial=True)
     assert not leg.found and leg.reason == "goal unreachable"
 
 
