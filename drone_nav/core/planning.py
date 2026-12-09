@@ -32,16 +32,16 @@ def plan_leg(grid, start_xy, goal_xy, *, margin, smoothing="until_stable",
     start = nearest_free_cell(inflated, grid.world_to_cell(*start_xy), margin + grid.resolution,
                               unknown_blocked)
     if start is None:
-        return LegPlan(False, reason="старт у перешкоді")
+        return LegPlan(False, reason="start is inside an obstacle")
     toward = inflated.world_to_cell(*next_xy) if next_xy else None
     goal = nearest_reachable_goal(inflated, start, inflated.world_to_cell(*goal_xy),
                                   max_goal_shift, unknown_blocked, toward)
     if goal is None:
-        return LegPlan(False, reason="ціль недосяжна", planning_ms=_ms(started))
+        return LegPlan(False, reason="goal unreachable", planning_ms=_ms(started))
     goal_world = tuple(goal_xy) if goal == inflated.world_to_cell(*goal_xy) else inflated.cell_to_world(goal)
     result = ALGORITHMS[algorithm](inflated, start, goal, unknown_blocked)
     if not result.found:
-        return LegPlan(False, reason="шлях не знайдено", expanded=result.expanded,
+        return LegPlan(False, reason="no path found", expanded=result.expanded,
                        planning_ms=_ms(started))
     cells = smooth(inflated, result.path, smoothing, unknown_blocked)
     points = [tuple(start_xy)] + [inflated.cell_to_world(c) for c in cells[1:-1]] + [goal_world]

@@ -67,10 +67,10 @@ def test_plan_leg_straight_keeps_exact_goal():
 def test_plan_leg_failures():
     g = GridMap.empty(50, 50, 0.1)
     g.data[:, 25] = OCCUPIED
-    assert plan_leg(g, (0.5, 0.5), (4.0, 0.5), margin=0.3, max_goal_shift=0.5).reason == "ціль недосяжна"
+    assert plan_leg(g, (0.5, 0.5), (4.0, 0.5), margin=0.3, max_goal_shift=0.5).reason == "goal unreachable"
     g2 = GridMap.empty(50, 50, 0.1)
     g2.data[:, :] = OCCUPIED
-    assert plan_leg(g2, (0.5, 0.5), (4.0, 0.5), margin=0.3).reason == "старт у перешкоді"
+    assert plan_leg(g2, (0.5, 0.5), (4.0, 0.5), margin=0.3).reason == "start is inside an obstacle"
 
 
 def test_plan_leg_not_found_when_algorithm_fails(monkeypatch):
@@ -78,7 +78,7 @@ def test_plan_leg_not_found_when_algorithm_fails(monkeypatch):
     from drone_nav.core.dijkstra import PlanResult
     monkeypatch.setitem(planning.ALGORITHMS, "dijkstra", lambda *a: PlanResult(False, expanded=7))
     leg = plan_leg(GridMap.empty(20, 20, 0.1), (0.5, 0.5), (1.5, 0.5), margin=0.1)
-    assert not leg.found and leg.reason == "шлях не знайдено" and leg.expanded == 7
+    assert not leg.found and leg.reason == "no path found" and leg.expanded == 7
 
 
 @pytest.mark.parametrize("offsets_index", [0])
