@@ -9,6 +9,7 @@
     mission_timeout_s: 420.0
     leg_timeout_s: 150.0
     data_timeout_s: 2.0
+    prearm_timeout_s: 120.0        # скільки чекати готовності ArduPilot (EKF, GPS) після старту
     results_csv: "~/kursova_results/results.csv"
     require_obstacles_ready: true
     # --- планувальник ---

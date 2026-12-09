@@ -54,6 +54,7 @@ class MissionNode(Node):
         self.leg_timeout = p("leg_timeout_s", 150.0).value
         self.data_timeout = p("data_timeout_s", 2.0).value
         self.replan_timeout = p("replan_timeout_s", 15.0).value
+        self.prearm_timeout = p("prearm_timeout_s", 120.0).value
         self.critical_distance = p("critical_distance", 0.35).value
         self.stop_sector = math.radians(p("stop_sector_deg", 30.0).value)
         self.results_csv = os.path.expanduser(p("results_csv", "~/kursova_results/results.csv").value)
@@ -78,6 +79,9 @@ class MissionNode(Node):
         self.leg_started = 0.0
         self.mission_started = None
         self.last_goal_resend = 0.0
+        self.prearm_started = None
+        self.last_request = None
+        self.next_prearm = 0.0
 
         self.create_subscription(Status, "/ap/v1/status", self.on_status, 10)
         self.create_subscription(PoseStamped, "/ap/v1/pose/filtered", self.on_pose, SENSOR_QOS)
@@ -167,7 +171,9 @@ class MissionNode(Node):
             on_done(response)
 
         client.call_async(request).add_done_callback(done)
-        self.get_logger().info(f"Requesting {what}")
+        if what != self.last_request:  # повторні перевірки готовності не засмічують журнал
+            self.get_logger().info(f"Requesting {what}")
+            self.last_request = what
 
     def abort(self, reason):
         self.get_logger().error(f"ABORT: {reason}")
@@ -237,11 +243,23 @@ class MissionNode(Node):
         self.state = State.PREARM
 
     def do_prearm(self):
+        """ArduPilot стає готовим не одразу (EKF, GPS): перевірку повторюємо до prearm_timeout_s."""
+        now = time.monotonic()
+        if self.prearm_started is None:
+            self.prearm_started = now
+        if now < self.next_prearm:
+            return
+
         def done(r):
-            if not r.success:
-                self.abort(f"Vehicle is not armable: {r.message}")
-                return
-            self.state = State.GUIDED
+            if r.success:
+                self.get_logger().info("Pre-arm check passed")
+                self.state = State.GUIDED
+            elif time.monotonic() - self.prearm_started > self.prearm_timeout:
+                self.abort(f"Vehicle is not armable after {self.prearm_timeout:.0f} s: {r.message}")
+            else:
+                self.next_prearm = time.monotonic() + 2.0
+                self.get_logger().info(f"Vehicle not ready yet ({r.message}), retrying in 2 s",
+                                       throttle_duration_sec=10.0)
         self.call(self.prearm, Trigger.Request(), done, "pre-arm check")
 
     def do_guided(self):
