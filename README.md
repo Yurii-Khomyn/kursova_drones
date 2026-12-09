@@ -46,6 +46,12 @@
 
 Зупинка: `Ctrl+C` у терміналі запуску.
 
+Таблиця й графік за результатами серії (потрібен `sudo apt install python3-matplotlib`):
+
+    python3 scripts/plot_results.py ~/kursova_results/results.csv
+
+Скрипт друкує таблицю (Markdown) і зберігає `~/kursova_results/results.png`.
+
 ## Тести
 
     cd ~/kursova_ws/src/kursova_drones
@@ -61,6 +67,7 @@
 | `drone_nav/nodes/obstacle_spawner.py` | випадкові перешкоди через сервіс Gazebo `/world/maze/create` |
 | `config/params.yaml` | усі параметри (маршрут, швидкість, допуски, тайм-аути) |
 | `launch/mission.launch.py` | запуск усієї системи |
+| `scripts/plot_results.py` | таблиця й графіки експериментів із `results.csv` |
 
 ## Відхилення від маршруту варіанта
 

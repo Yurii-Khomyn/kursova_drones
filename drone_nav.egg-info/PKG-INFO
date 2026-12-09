@@ -1,0 +1,11 @@
+Metadata-Version: 2.4
+Name: drone_nav
+Version: 1.0.0
+Summary: Autonomous UAV mission in a maze (course project, variant 51)
+Maintainer: Yurii Khomyn
+License: MIT
+Requires-Dist: setuptools
+Dynamic: license
+Dynamic: maintainer
+Dynamic: requires-dist
+Dynamic: summary
