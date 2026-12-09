@@ -13,6 +13,7 @@ from drone_nav.core.grid_map import GridMap, UNKNOWN
 from drone_nav.core.obstacles import subpath
 from drone_nav.core.planning import plan_leg
 from drone_nav.core.safety import path_blocked
+from drone_nav.nodes.map_pose import MapPose
 
 POSE_QOS = QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT)
 
@@ -30,6 +31,7 @@ class PlannerNode(Node):
         self.resolution = p("plan_resolution", 0.1).value
         self.lookahead = p("replan_lookahead_m", 4.0).value
         self.allow_partial = p("allow_partial_path", True).value
+        self.map_pose = MapPose(self, p("map_frame", "map").value, p("base_frame", "base_link").value)
 
         self.slam_map = None
         self.map_changed = False
@@ -53,7 +55,7 @@ class PlannerNode(Node):
         self.map_changed = True
 
     def on_pose(self, msg):
-        self.position = (msg.pose.position.x, msg.pose.position.y)
+        self.position = self.map_pose.position((msg.pose.position.x, msg.pose.position.y))
 
     def on_goal(self, msg):
         old = self.goal_msg

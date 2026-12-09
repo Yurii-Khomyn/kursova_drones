@@ -10,6 +10,8 @@
     leg_timeout_s: 150.0
     data_timeout_s: 2.0
     prearm_timeout_s: 120.0        # скільки чекати готовності ArduPilot (EKF, GPS) після старту
+    map_frame: "map"                 # позиція дрона береться з TF map -> base_link (Cartographer)
+    base_frame: "base_link"
     results_csv: "~/kursova_results/results.csv"
     require_obstacles_ready: true
     # --- планувальник ---

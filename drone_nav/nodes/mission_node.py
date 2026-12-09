@@ -20,6 +20,7 @@ from drone_nav.core.follower import PathFollower
 from drone_nav.core.metrics import MetricsCollector, append_csv
 from drone_nav.core.mission import reach_error, targets_from_offsets
 from drone_nav.core.safety import min_range, min_range_in_sector, yaw_from_quaternion
+from drone_nav.nodes.map_pose import MapPose
 
 GUIDED_MODE = 4
 LAND_MODE = 9
@@ -56,6 +57,8 @@ class MissionNode(Node):
         self.replan_timeout = p("replan_timeout_s", 15.0).value
         self.prearm_timeout = p("prearm_timeout_s", 120.0).value
         self.max_goal_shift = p("max_goal_shift", 1.0).value
+        self.map_pose = MapPose(self, p("map_frame", "map").value, p("base_frame", "base_link").value)
+        self.last_offset_log = 0.0
         self.critical_distance = p("critical_distance", 0.35).value
         self.stop_sector = math.radians(p("stop_sector_deg", 30.0).value)
         self.results_csv = os.path.expanduser(p("results_csv", "~/kursova_results/results.csv").value)
@@ -110,11 +113,24 @@ class MissionNode(Node):
         self.status = msg
 
     def on_pose(self, msg):
-        position = (msg.pose.position.x, msg.pose.position.y)
-        if self.mission_started is not None and self.state not in (State.DONE, State.FAILED):
-            self.metrics.add_position(position)
         self.pose = msg.pose
         self.pose_time = time.monotonic()
+        if self.mission_started is not None and self.state not in (State.DONE, State.FAILED):
+            self.metrics.add_position(self.position)
+        self.log_map_offset()
+
+    def log_map_offset(self):
+        """Раз на 10 с: наскільки карта SLAM розійшлася з позицією ArduPilot (для звіту)."""
+        now = time.monotonic()
+        map_xy = self.map_pose.xy()
+        if map_xy is None or now - self.last_offset_log < 10.0:
+            return
+        self.last_offset_log = now
+        ekf_xy = (self.pose.position.x, self.pose.position.y)
+        offset = MapPose.offset(map_xy, ekf_xy)
+        if offset > 0.15:
+            self.get_logger().info(f"SLAM map vs ArduPilot position offset: {offset:.2f} m "
+                                   f"(navigating in map frame)")
 
     def on_scan(self, msg):
         self.scan = msg
@@ -147,7 +163,7 @@ class MissionNode(Node):
     # ---------- допоміжне ----------
     @property
     def position(self):
-        return (self.pose.position.x, self.pose.position.y)
+        return self.map_pose.position((self.pose.position.x, self.pose.position.y))
 
     def send_velocity(self, vx, vy):
         msg = TwistStamped()
