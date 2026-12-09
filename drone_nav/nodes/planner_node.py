@@ -58,6 +58,10 @@ class PlannerNode(Node):
         self.position = self.map_pose.position((msg.pose.position.x, msg.pose.position.y))
 
     def on_goal(self, msg):
+        if not msg.poses:  # порожня ціль = місію завершено, планувати більше нічого
+            self.goal_msg = None
+            self.path_points = None
+            return
         old = self.goal_msg
         if old is None or old.poses[0].position != msg.poses[0].position:
             self.goal_planned = False  # нова ціль; повторний запит тієї ж цілі = перебудова
@@ -128,7 +132,7 @@ class PlannerNode(Node):
         }
         self.stats_pub.publish(String(data=json.dumps(stats)))
         if not leg.found:
-            self.get_logger().warn(f"No path: {leg.reason}")
+            self.get_logger().warn(f"No path: {leg.reason}", throttle_duration_sec=5.0)
             return
         if leg.partial:
             self.get_logger().warn(f"No path to the waypoint on the current map yet, flying to the "

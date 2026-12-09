@@ -195,6 +195,7 @@ class MissionNode(Node):
     def abort(self, reason):
         self.get_logger().error(f"ABORT: {reason}")
         self.stop()
+        self.goal_pub.publish(PoseArray())  # планувальнику: більше не шукати шлях
         flying = self.status is not None and self.status.flying
         self.state = State.LAND if flying else State.FAILED
         if not flying:
@@ -225,6 +226,7 @@ class MissionNode(Node):
         self.send_goal()
 
     def finish(self, success):
+        self.goal_pub.publish(PoseArray())  # планувальнику: місія завершена
         if self.mission_started is None:
             return
         row = self.metrics.finish(time.monotonic() - self.mission_started, success)
