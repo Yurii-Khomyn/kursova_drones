@@ -30,11 +30,16 @@ class MapSaver(Node):
         self.ekf_xy = None
         self.map_pose = MapPose(self)
         self.create_subscription(OccupancyGrid, "/map", self.on_map, 1)
+        self.planning_map = None
+        self.create_subscription(OccupancyGrid, "/planning_map", self.on_planning_map, 1)
         self.create_subscription(Path, "/planned_path", self.on_path, 10)
         self.create_subscription(PoseStamped, "/ap/v1/pose/filtered", self.on_pose, POSE_QOS)
 
     def on_map(self, msg):
         self.map = msg
+
+    def on_planning_map(self, msg):
+        self.planning_map = msg
 
     def on_path(self, msg):
         self.path = [(p.pose.position.x, p.pose.position.y) for p in msg.poses]
@@ -47,8 +52,9 @@ class MapSaver(Node):
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt  # pylint: disable=import-outside-toplevel
 
-        info = self.map.info
-        data = np.array(self.map.data, dtype=np.int16).reshape(info.height, info.width)
+        source = self.planning_map or self.map
+        info = source.info
+        data = np.array(source.data, dtype=np.int16).reshape(info.height, info.width)
         image = np.full(data.shape, 0.75)           # невідомо - сіре
         image[(data >= 0) & (data < 50)] = 1.0      # вільно - біле
         image[data >= 50] = 0.0                     # зайнято - чорне
@@ -70,7 +76,8 @@ class MapSaver(Node):
             ax.plot(*self.ekf_xy, "mx", markersize=10, label="Дрон (ArduPilot)")
         ax.set_xlabel("x, м")
         ax.set_ylabel("y, м")
-        ax.set_title(f"Карта SLAM, роздільність {info.resolution:.2f} м")
+        kind = "для планування (SLAM + живий скан)" if self.planning_map else "SLAM"
+        ax.set_title(f"Карта {kind}, роздільність {info.resolution:.2f} м")
         ax.legend(loc="upper right", fontsize=8)
         ax.grid(True, alpha=0.3)
         os.makedirs(self.out_dir, exist_ok=True)

@@ -5,11 +5,13 @@ import numpy as np
 import rclpy
 from geometry_msgs.msg import PoseArray, PoseStamped
 from nav_msgs.msg import OccupancyGrid, Path
+from sensor_msgs.msg import LaserScan
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 
 from drone_nav.core.grid_map import GridMap, UNKNOWN
+from drone_nav.core.live_scan import LiveScanLayer
 from drone_nav.core.obstacles import subpath
 from drone_nav.core.planning import plan_leg
 from drone_nav.core.safety import path_blocked
@@ -43,8 +45,11 @@ class PlannerNode(Node):
         self.create_subscription(OccupancyGrid, "/map", self.on_map, 1)
         self.create_subscription(PoseStamped, "/ap/v1/pose/filtered", self.on_pose, POSE_QOS)
         self.create_subscription(PoseArray, "/mission/goal", self.on_goal, 10)
+        self.create_subscription(LaserScan, "/scan", self.on_scan, POSE_QOS)
+        self.live = LiveScanLayer(self.empty_grid(), confirm=p("live_scan_confirm", 3).value)
         self.path_pub = self.create_publisher(Path, "/planned_path", 10)
         self.stats_pub = self.create_publisher(String, "/planner/stats", 10)
+        self.grid_pub = self.create_publisher(OccupancyGrid, "/planning_map", 1)
         self.create_timer(p("replan_period_s", 1.0).value, self.on_timer)
         self.get_logger().info(f"Planner ready: {self.algorithm}, margin {self.margin} m")
 
@@ -52,6 +57,14 @@ class PlannerNode(Node):
         info = msg.info
         self.slam_map = GridMap.from_flat(info.width, info.height, info.resolution,
                                           info.origin.position.x, info.origin.position.y, msg.data)
+        self.map_changed = True
+
+    def on_scan(self, msg):
+        """Живий скан поверх карти SLAM: розчищає хибні стіни, додає нові перешкоди одразу."""
+        pose = self.map_pose.pose2d()
+        if pose is None:
+            return
+        self.live.update(*pose, msg.ranges, msg.angle_min, msg.angle_increment, msg.range_max)
         self.map_changed = True
 
     def on_pose(self, msg):
@@ -85,12 +98,28 @@ class PlannerNode(Node):
     def planning_grid(self):
         if self.slam_map is None:
             return None
-        x0, y0, x1, y1 = self.bounds
-        grid = GridMap.empty(int((x1 - x0) / self.resolution), int((y1 - y0) / self.resolution),
-                             self.resolution, x0, y0)
+        grid = self.empty_grid()
         grid.data[:] = UNKNOWN
         grid.overlay(self.slam_map)
+        self.live.apply(grid)
         return grid
+
+    def publish_grid(self, grid):
+        """Карта, на якій реально планується шлях (SLAM + живий скан) - для RViz і save_map."""
+        msg = OccupancyGrid()
+        msg.header.frame_id = "map"
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.info.resolution = float(grid.resolution)
+        msg.info.width, msg.info.height = grid.width, grid.height
+        msg.info.origin.position.x, msg.info.origin.position.y = float(grid.origin_x), float(grid.origin_y)
+        msg.info.origin.orientation.w = 1.0
+        msg.data = grid.data.astype(np.int8).ravel().tolist()
+        self.grid_pub.publish(msg)
+
+    def empty_grid(self):
+        x0, y0, x1, y1 = self.bounds
+        return GridMap.empty(int((x1 - x0) / self.resolution), int((y1 - y0) / self.resolution),
+                             self.resolution, x0, y0)
 
     def remaining_path(self):
         pts = self.path_points
@@ -101,6 +130,7 @@ class PlannerNode(Node):
         grid = self.planning_grid()
         if grid is None or self.position is None or self.goal_msg is None:
             return
+        self.publish_grid(grid)
         goal = self.goal_msg.poses[0].position
         nxt = self.goal_msg.poses[1].position if len(self.goal_msg.poses) > 1 else None
         leg = plan_leg(grid, self.position, (goal.x, goal.y), margin=self.margin,
