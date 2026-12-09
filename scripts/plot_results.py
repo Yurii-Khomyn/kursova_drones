@@ -11,10 +11,11 @@ COLUMNS = [
     ("parameter_value", "v, м/с"), ("planned_length_m", "Шлях план., м"),
     ("travelled_m", "Пройдено, м"), ("planning_time_ms", "Планування, мс"),
     ("expanded_cells", "Розгорнуто клітин"), ("replans", "Перебудов"),
-    ("mission_time_s", "Тривалість, с"), ("min_obstacle_distance_m", "Мін. відстань, м"),
+    ("mission_time_s", "Тривалість, с"), ("avg_speed", "Сер. швидкість, м/с"),
+    ("min_obstacle_distance_m", "Мін. відстань, м"),
     ("max_point_error_m", "Похибка точки, м"), ("success", "Успіх"),
 ]
-PLOTS = [("mission_time_s", "Тривалість місії, с"), ("travelled_m", "Пройдена відстань, м"),
+PLOTS = [("mission_time_s", "Тривалість місії, с"), ("avg_speed", "Середня швидкість, м/с"),
          ("min_obstacle_distance_m", "Мін. відстань до перешкод, м"),
          ("max_point_error_m", "Макс. похибка точки, м")]
 
@@ -24,18 +25,42 @@ def load_rows(path):
         return list(csv.DictReader(f))
 
 
+def fmt(value):
+    """Числа - з розумною кількістю знаків, решта - як є."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    if number.is_integer():
+        return str(int(number))
+    return f"{number:.3f}".rstrip("0") if abs(number) < 10 else f"{number:.1f}"
+
+
+def with_avg_speed(row):
+    """Середня швидкість = пройдена відстань / тривалість місії."""
+    row = dict(row)
+    try:
+        row["avg_speed"] = round(float(row["travelled_m"]) / float(row["mission_time_s"]), 3)
+    except (KeyError, ValueError, ZeroDivisionError):
+        row["avg_speed"] = ""
+    return row
+
+
 def markdown_table(rows):
     lines = ["| " + " | ".join(title for _, title in COLUMNS) + " |",
              "|" + "---|" * len(COLUMNS)]
     for row in sorted(rows, key=lambda r: float(r["parameter_value"])):
-        lines.append("| " + " | ".join(str(row.get(key, "")) for key, _ in COLUMNS) + " |")
+        row = with_avg_speed(row)
+        cells = [f"{float(row['parameter_value']):.1f}"]  # швидкість завжди з десятою: 1.0, не 1
+        cells += [fmt(row.get(key, "")) for key, _ in COLUMNS[1:]]
+        lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
 
 def averages(rows, field):
     """Середнє значення field для кожного значення параметра (порожні клітинки пропускаються)."""
     groups = defaultdict(list)
-    for row in rows:
+    for row in map(with_avg_speed, rows):
         if row.get(field) not in ("", None):
             groups[float(row["parameter_value"])].append(float(row[field]))
     return {k: sum(v) / len(v) for k, v in sorted(groups.items())}
@@ -57,9 +82,13 @@ def plot(rows, out_path):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")  # інакше термінал VM друкує кирилицю кодами
     path = Path(sys.argv[1] if len(sys.argv) > 1 else "~/kursova_results/results.csv").expanduser()
     rows = load_rows(path)
-    print(markdown_table(rows))
+    table = markdown_table(rows)
+    print(table)
+    path.with_name("results.md").write_text(table + "\n", encoding="utf-8")
+    print(f"\nТаблиця: {path.with_name('results.md')}")
     out = path.with_name("results.png")
     plot(rows, out)
     print(f"\nГрафік: {out}")

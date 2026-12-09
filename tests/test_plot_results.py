@@ -34,3 +34,12 @@ def test_plot_writes_png(tmp_path):
     write_runs(f)
     plot_results.plot(plot_results.load_rows(f), tmp_path / "results.png")
     assert (tmp_path / "results.png").stat().st_size > 1000
+
+
+def test_formatting_and_avg_speed():
+    assert plot_results.fmt("2727.0999999999995") == "2727.1"
+    assert plot_results.fmt("0.5676923394203186") == "0.568"
+    assert plot_results.fmt("16") == "16" and plot_results.fmt("так") == "так"
+    row = plot_results.with_avg_speed({"travelled_m": "60", "mission_time_s": "120"})
+    assert row["avg_speed"] == 0.5
+    assert plot_results.with_avg_speed({"travelled_m": "1", "mission_time_s": "0"})["avg_speed"] == ""
