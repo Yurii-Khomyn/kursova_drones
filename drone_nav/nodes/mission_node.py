@@ -17,6 +17,7 @@ from std_msgs.msg import Bool, Int32, String
 from std_srvs.srv import Trigger
 
 from drone_nav.core.follower import PathFollower
+from drone_nav.core.frames import map_to_autopilot, normalize_angle
 from drone_nav.core.metrics import MetricsCollector, append_csv
 from drone_nav.core.mission import reach_error, targets_from_offsets
 from drone_nav.core.safety import min_range, min_range_in_sector, yaw_from_quaternion
@@ -128,8 +129,9 @@ class MissionNode(Node):
         self.last_offset_log = now
         ekf_xy = (self.pose.position.x, self.pose.position.y)
         offset = MapPose.offset(map_xy, ekf_xy)
-        if offset > 0.15:
-            self.get_logger().info(f"SLAM map vs ArduPilot position offset: {offset:.2f} m "
+        yaw_offset = math.degrees(normalize_angle(self.autopilot_yaw - self.map_yaw))
+        if offset > 0.15 or abs(yaw_offset) > 3.0:
+            self.get_logger().info(f"SLAM map vs ArduPilot offset: {offset:.2f} m, {yaw_offset:.1f} deg "
                                    f"(navigating in map frame)")
 
     def on_scan(self, msg):
@@ -174,6 +176,20 @@ class MissionNode(Node):
 
     def stop(self):
         self.send_velocity(0.0, 0.0)
+
+    @property
+    def autopilot_yaw(self):
+        q = self.pose.orientation
+        return yaw_from_quaternion(q.x, q.y, q.z, q.w)
+
+    @property
+    def map_yaw(self):
+        pose = self.map_pose.pose2d()
+        return self.autopilot_yaw if pose is None else pose[2]
+
+    def send_map_velocity(self, vx, vy):
+        """Шлях рахується в системі карти, а ArduPilot виконує команди у своїй: повертаємо вектор."""
+        self.send_velocity(*map_to_autopilot(vx, vy, self.map_yaw, self.autopilot_yaw))
 
     def call(self, client, request, on_done, what):
         self.busy = True
@@ -357,7 +373,7 @@ class MissionNode(Node):
             self.state = State.HOLD
             self.send_goal()
             return
-        self.send_velocity(*self.follower.command(self.position))
+        self.send_map_velocity(*self.follower.command(self.position))
 
     def path_is_partial(self):
         """Шлях закінчується далі від цілі, ніж дозволений зсув: це проміжна точка, а не ціль."""
@@ -368,9 +384,8 @@ class MissionNode(Node):
         heading = self.follower.heading(self.position)
         if heading is None:
             return False
-        q = self.pose.orientation
         s = self.scan
-        direction = heading - yaw_from_quaternion(q.x, q.y, q.z, q.w)
+        direction = heading - self.map_yaw  # напрям руху в системі LiDAR (корпусу дрона)
         ahead = min_range_in_sector(s.ranges, s.angle_min, s.angle_increment, s.range_min,
                                     s.range_max, direction, self.stop_sector)
         return ahead < self.critical_distance

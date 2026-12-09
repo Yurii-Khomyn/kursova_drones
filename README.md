@@ -73,7 +73,7 @@
 | `drone_nav/nodes/mission_node.py` | стани місії, зліт, проходження точок, зупинка за LiDAR, тайм-аути, посадка, метрики |
 | `drone_nav/nodes/obstacle_spawner.py` | випадкові перешкоди через сервіс Gazebo `/world/maze/create` |
 | `config/params.yaml` | усі параметри (маршрут, швидкість, допуски, тайм-аути) |
-| `config/cartographer_imu.lua` | конфіг Cartographer з увімкненим IMU: скан вирівнюється за гравітацією, промені в підлогу при нахилі дрона не потрапляють на карту |
+| `drone_nav/nodes/scan_filter_node.py` | `/scan` → `/scan_filtered`: відкидає промені, що при нахилі дрона влучили в підлогу (інакше Cartographer малює фантомні стіни) |
 | `launch/mission.launch.py` | запуск усієї системи |
 | `scripts/plot_results.py` | таблиця й графіки експериментів із `results.csv` |
 

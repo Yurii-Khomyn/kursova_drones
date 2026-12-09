@@ -17,13 +17,20 @@ class MapPose:
         self.buffer = Buffer()
         self.listener = TransformListener(self.buffer, node)
 
-    def xy(self):
-        """(x, y) у системі карти або None, якщо трансформації ще немає."""
+    def pose2d(self):
+        """(x, y, yaw) у системі карти або None, якщо трансформації ще немає."""
         try:
             t = self.buffer.lookup_transform(self.map_frame, self.base_frame, Time())
         except TransformException:
             return None
-        return t.transform.translation.x, t.transform.translation.y
+        q = t.transform.rotation
+        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        return t.transform.translation.x, t.transform.translation.y, yaw
+
+    def xy(self):
+        """(x, y) у системі карти або None, якщо трансформації ще немає."""
+        pose = self.pose2d()
+        return None if pose is None else pose[:2]
 
     def position(self, fallback_xy):
         """Позиція на карті; поки TF немає - позиція від ArduPilot."""

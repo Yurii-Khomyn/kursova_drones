@@ -12,7 +12,7 @@ setup(
         ("share/ament_index/resource_index/packages", [f"resource/{PACKAGE}"]),
         (f"share/{PACKAGE}", ["package.xml"]),
         (f"share/{PACKAGE}/launch", glob("launch/*.launch.py")),
-        (f"share/{PACKAGE}/config", glob("config/*.yaml") + glob("config/*.lua")),
+        (f"share/{PACKAGE}/config", glob("config/*.yaml")),
     ],
     install_requires=["setuptools"],
     zip_safe=True,
@@ -26,6 +26,7 @@ setup(
             "mission_node = drone_nav.nodes.mission_node:main",
             "obstacle_spawner = drone_nav.nodes.obstacle_spawner:main",
             "save_map = drone_nav.nodes.save_map:main",
+            "scan_filter = drone_nav.nodes.scan_filter_node:main",
         ],
     },
 )
