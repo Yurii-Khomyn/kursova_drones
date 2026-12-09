@@ -35,7 +35,9 @@ class ObstacleSpawner(Node):
         self.dynamic_left = p("dynamic_obstacles", 1).value
         self.dynamic_leg = p("dynamic_on_leg", 1).value
         self.trigger_m = p("dynamic_trigger_m", 2.0).value
-        self.margin = p("safety_margin", 0.5).value
+        # Перешкоди перевіряються з більшим відступом, ніж планує дрон: стіни на карті SLAM
+        # товстіші за справжні, і прохід, вільний на «ідеальній» карті, там може закритися.
+        self.check_margin = p("safety_margin", 0.5).value + p("obstacle_check_extra_m", 0.3).value
         self.max_goal_shift = p("max_goal_shift", 1.0).value
 
         with open(sdf_path, encoding="utf-8") as f:
@@ -81,7 +83,7 @@ class ObstacleSpawner(Node):
         self.targets = targets_from_offsets(self.position, self.offsets)
         started = time.monotonic()
         obstacles = place_static(self.walls, self.position, self.targets, self.static_count,
-                                 self.seed, self.margin, max_goal_shift=self.max_goal_shift)
+                                 self.seed, self.check_margin, max_goal_shift=self.max_goal_shift)
         if len(obstacles) < self.static_count:
             self.get_logger().warn(f"Placed only {len(obstacles)} of {self.static_count} static obstacles")
         for o in obstacles:
@@ -94,7 +96,8 @@ class ObstacleSpawner(Node):
         self.dynamic_left -= 1
         target = self.targets[self.leg - 1]
         o = place_dynamic(self.walls, self.placed, self.position, target, self.targets,
-                          self.seed + 1000 + self.leg, self.margin, max_goal_shift=self.max_goal_shift)
+                          self.seed + 1000 + self.leg, self.check_margin,
+                          max_goal_shift=self.max_goal_shift)
         if o is None:
             self.get_logger().warn(f"No place for a dynamic obstacle on leg {self.leg}, trying the next leg")
             self.dynamic_left += 1
