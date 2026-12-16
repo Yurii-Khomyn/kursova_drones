@@ -32,6 +32,8 @@
     slowdown_gain: 1.0
     command_rate_hz: 10.0
     floor_margin: 0.4                # промінь, що закінчується нижче цієї висоти над підлогою, = підлога
+    slam_max_lag_s: 3.0
+    slam_lag_abort_s: 15.0
     slam_max_jump_m: 0.7             # стрибок карти SLAM відносно ArduPilot = збій: зависнути
     slam_max_jump_deg: 25.0
     critical_distance: 0.35          # зупинка, якщо LiDAR бачить перешкоду ближче (у напрямку руху)

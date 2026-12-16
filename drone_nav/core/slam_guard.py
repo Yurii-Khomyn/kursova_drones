@@ -47,3 +47,26 @@ class SlamGuard:
         a = self.alpha
         self.offset = (ox + a * (dx - ox), oy + a * (dy - oy), oyaw + a * normalize_angle(dyaw - oyaw))
         return True
+
+
+class LagGuard:
+    """Відставання SLAM: Cartographer не встигає обробляти дані й публікує TF із застарілим часом.
+
+    Карта й позиція на ній тоді «з минулого», і політ за ними веде дрон повз реальні стіни.
+    lag = час повідомлення позиції ArduPilot мінус час останньої TF map -> base_link (обидва в
+    часі симуляції). Невелике відставання нормальне; велике - зависаємо й чекаємо, довге - посадка.
+    """
+    OK, HOLD, ABORT = "ok", "hold", "abort"
+
+    def __init__(self, max_lag_s=3.0, abort_after_s=15.0):
+        self.max_lag = max_lag_s
+        self.abort_after = abort_after_s
+        self.lagging_since = None
+
+    def update(self, lag_s, now_s):
+        if lag_s <= self.max_lag:
+            self.lagging_since = None
+            return self.OK
+        if self.lagging_since is None:
+            self.lagging_since = now_s
+        return self.ABORT if now_s - self.lagging_since > self.abort_after else self.HOLD

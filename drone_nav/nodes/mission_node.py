@@ -21,7 +21,7 @@ from drone_nav.core.frames import normalize_angle
 from drone_nav.core.metrics import MetricsCollector, append_csv
 from drone_nav.core.mission import reach_error, targets_from_offsets
 from drone_nav.core.safety import min_range, min_range_in_sector, yaw_from_quaternion
-from drone_nav.core.slam_guard import SlamGuard
+from drone_nav.core.slam_guard import LagGuard, SlamGuard
 from drone_nav.nodes.map_pose import MapPose
 
 GUIDED_MODE = 4
@@ -63,6 +63,8 @@ class MissionNode(Node):
         self.last_offset_log = 0.0
         self.slam_guard = SlamGuard(p("slam_max_jump_m", 0.7).value, p("slam_max_jump_deg", 25.0).value)
         self.slam_lost_since = None
+        self.lag_guard = LagGuard(p("slam_max_lag_s", 3.0).value, p("slam_lag_abort_s", 15.0).value)
+        self.pose_stamp_s = None
         self.critical_distance = p("critical_distance", 0.35).value
         self.stop_sector = math.radians(p("stop_sector_deg", 30.0).value)
         self.results_csv = os.path.expanduser(p("results_csv", "~/kursova_results/results.csv").value)
@@ -119,6 +121,7 @@ class MissionNode(Node):
     def on_pose(self, msg):
         self.pose = msg.pose
         self.pose_time = time.monotonic()
+        self.pose_stamp_s = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         if self.mission_started is not None and self.state not in (State.DONE, State.FAILED):
             self.metrics.add_position((msg.pose.position.x, msg.pose.position.y))  # фізична відстань
         self.log_map_offset()
@@ -374,7 +377,7 @@ class MissionNode(Node):
             self.state = State.HOLD
             self.send_goal()
             return
-        if self.slam_orientation_lost():
+        if self.slam_lagging() or self.slam_orientation_lost():
             return
         self.send_velocity(*self.follower.command(self.position))
 
@@ -382,6 +385,23 @@ class MissionNode(Node):
         """Шлях закінчується далі від цілі, ніж дозволений зсув: це проміжна точка, а не ціль."""
         target = self.targets[self.leg]
         return reach_error(self.path_goal, target) > self.max_goal_shift + 0.15
+
+    def slam_lagging(self):
+        """SLAM відстає від симуляції (перевантаження): позиція на карті застаріла, зависаємо."""
+        tf_stamp = self.map_pose.stamp_s()
+        if tf_stamp is None or self.pose_stamp_s is None:
+            return False
+        lag = self.pose_stamp_s - tf_stamp
+        verdict = self.lag_guard.update(lag, time.monotonic())
+        if verdict == LagGuard.OK:
+            return False
+        self.stop()
+        if verdict == LagGuard.ABORT:
+            self.abort(f"SLAM lags behind the simulation by {lag:.1f} s")
+        else:
+            self.get_logger().warn(f"SLAM lags behind the simulation by {lag:.1f} s, holding position",
+                                   throttle_duration_sec=5.0)
+        return True
 
     def slam_orientation_lost(self):
         """Карта SLAM різко стрибнула відносно ArduPilot (збій Cartographer): летіти за нею

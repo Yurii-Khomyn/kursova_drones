@@ -49,3 +49,21 @@ def test_chaotic_jumps_never_accepted():
     g.consistent((0, 0), 0.0, (0, 0), 0.0)
     for deg in (92, 75, 106, 172, 56, 88, 134):  # з реального логу збою
         assert not g.consistent((0, 0), math.radians(deg), (0, 0), 0.0)
+
+
+def test_lag_guard_ok_hold_abort():
+    from drone_nav.core.slam_guard import LagGuard
+    g = LagGuard(max_lag_s=3.0, abort_after_s=15.0)
+    assert g.update(0.5, 0.0) == LagGuard.OK
+    assert g.update(5.0, 1.0) == LagGuard.HOLD
+    assert g.update(5.0, 10.0) == LagGuard.HOLD
+    assert g.update(5.0, 17.0) == LagGuard.ABORT
+
+
+def test_lag_guard_recovers():
+    from drone_nav.core.slam_guard import LagGuard
+    g = LagGuard(3.0, 15.0)
+    g.update(9.0, 0.0)
+    assert g.update(1.0, 5.0) == LagGuard.OK
+    assert g.update(9.0, 6.0) == LagGuard.HOLD  # відлік тайм-ауту почався заново
+    assert g.update(9.0, 20.0) == LagGuard.HOLD

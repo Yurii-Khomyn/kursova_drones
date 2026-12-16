@@ -27,6 +27,14 @@ class MapPose:
         yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
         return t.transform.translation.x, t.transform.translation.y, yaw
 
+    def stamp_s(self):
+        """Час (с, час симуляції) останньої TF map -> base_link або None."""
+        try:
+            t = self.buffer.lookup_transform(self.map_frame, self.base_frame, Time())
+        except TransformException:
+            return None
+        return t.header.stamp.sec + t.header.stamp.nanosec * 1e-9
+
     def xy(self):
         """(x, y) у системі карти або None, якщо трансформації ще немає."""
         pose = self.pose2d()
