@@ -17,10 +17,11 @@ from std_msgs.msg import Bool, Int32, String
 from std_srvs.srv import Trigger
 
 from drone_nav.core.follower import PathFollower
-from drone_nav.core.frames import map_to_autopilot, normalize_angle
+from drone_nav.core.frames import normalize_angle
 from drone_nav.core.metrics import MetricsCollector, append_csv
 from drone_nav.core.mission import reach_error, targets_from_offsets
 from drone_nav.core.safety import min_range, min_range_in_sector, yaw_from_quaternion
+from drone_nav.core.slam_guard import SlamGuard
 from drone_nav.nodes.map_pose import MapPose
 
 GUIDED_MODE = 4
@@ -60,7 +61,7 @@ class MissionNode(Node):
         self.max_goal_shift = p("max_goal_shift", 1.0).value
         self.map_pose = MapPose(self, p("map_frame", "map").value, p("base_frame", "base_link").value)
         self.last_offset_log = 0.0
-        self.max_yaw_offset = math.radians(p("max_map_yaw_offset_deg", 20.0).value)
+        self.slam_guard = SlamGuard(p("slam_max_jump_m", 0.7).value, p("slam_max_jump_deg", 25.0).value)
         self.slam_lost_since = None
         self.critical_distance = p("critical_distance", 0.35).value
         self.stop_sector = math.radians(p("stop_sector_deg", 30.0).value)
@@ -189,9 +190,7 @@ class MissionNode(Node):
         pose = self.map_pose.pose2d()
         return self.autopilot_yaw if pose is None else pose[2]
 
-    def send_map_velocity(self, vx, vy):
-        """Шлях рахується в системі карти, а ArduPilot виконує команди у своїй: повертаємо вектор."""
-        self.send_velocity(*map_to_autopilot(vx, vy, self.map_yaw, self.autopilot_yaw))
+
 
     def call(self, client, request, on_done, what):
         self.busy = True
@@ -377,7 +376,7 @@ class MissionNode(Node):
             return
         if self.slam_orientation_lost():
             return
-        self.send_map_velocity(*self.follower.command(self.position))
+        self.send_velocity(*self.follower.command(self.position))
 
     def path_is_partial(self):
         """Шлях закінчується далі від цілі, ніж дозволений зсув: це проміжна точка, а не ціль."""
@@ -385,19 +384,22 @@ class MissionNode(Node):
         return reach_error(self.path_goal, target) > self.max_goal_shift + 0.15
 
     def slam_orientation_lost(self):
-        """Карта SLAM різко повернулась відносно ArduPilot (збій Cartographer): летіти за нею
-        небезпечно. Зависаємо; якщо за 5 с не відновилась - аварійна посадка."""
-        offset = abs(normalize_angle(self.autopilot_yaw - self.map_yaw))
-        if offset <= self.max_yaw_offset:
+        """Карта SLAM різко стрибнула відносно ArduPilot (збій Cartographer): летіти за нею
+        небезпечно. Зависаємо, поки карта не повернеться в норму; понад 8 с - аварійна посадка."""
+        pose = self.map_pose.pose2d()
+        if pose is None or self.slam_guard.consistent(
+                pose[:2], pose[2], (self.pose.position.x, self.pose.position.y), self.autopilot_yaw):
+            if self.slam_lost_since is not None:
+                self.get_logger().info("SLAM map is consistent again, continuing")
             self.slam_lost_since = None
             return False
         self.stop()
         now = time.monotonic()
         if self.slam_lost_since is None:
             self.slam_lost_since = now
-            self.get_logger().warn(f"SLAM map rotated by {math.degrees(offset):.0f} deg, holding position")
-        elif now - self.slam_lost_since > 5.0:
-            self.abort("SLAM map orientation lost")
+            self.get_logger().warn("SLAM map jumped relative to ArduPilot, holding position")
+        elif now - self.slam_lost_since > 8.0:
+            self.abort("SLAM map did not recover")
         return True
 
     def obstacle_ahead(self):
@@ -405,7 +407,7 @@ class MissionNode(Node):
         if heading is None:
             return False
         s = self.scan
-        direction = heading - self.map_yaw  # напрям руху в системі LiDAR (корпусу дрона)
+        direction = heading - self.autopilot_yaw  # напрям руху в системі LiDAR (корпусу дрона)
         ahead = min_range_in_sector(s.ranges, s.angle_min, s.angle_increment, s.range_min,
                                     s.range_max, direction, self.stop_sector)
         return ahead < self.critical_distance
