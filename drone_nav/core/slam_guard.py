@@ -35,9 +35,10 @@ class SlamGuard:
         if self._far(sample, self.offset):
             # Стрибок. Якщо новий зсув тримається settle_samples вимірів поспіль - це корекція карти.
             if self.candidate is None or self._far(sample, self.candidate):
-                self.candidate, self.candidate_count = sample, 1
+                self.candidate_count = 1
             else:
                 self.candidate_count += 1
+            self.candidate = sample  # порівнюємо з попереднім виміром: стабільність, а не дрейф
             if self.candidate_count < self.settle_samples:
                 return False
             self.offset = self.candidate
