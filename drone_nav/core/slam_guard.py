@@ -1,8 +1,9 @@
 """Виявлення збою SLAM: карта Cartographer раптово «стрибнула» відносно позиції ArduPilot.
 
-Повільний дрейф карти нормальний (кілька сантиметрів на метр шляху). Різкий стрибок
-позиції чи кута означає, що scan matching помилився (однакові коридори лабіринту),
-і летіти за такою картою небезпечно.
+Повільний дрейф карти нормальний (кілька сантиметрів на метр шляху). Різкий стрибок,
+після якого новий зсув стабільно тримається, - це корекція карти (loop closure у Cartographer):
+її приймаємо. Хаотичні стрибки позиції чи кута означають, що scan matching помилився
+(однакові коридори лабіринту), і летіти за такою картою небезпечно.
 """
 import math
 
@@ -10,11 +11,18 @@ from drone_nav.core.frames import normalize_angle
 
 
 class SlamGuard:
-    def __init__(self, max_jump_m=0.7, max_jump_deg=25.0, smoothing=0.05):
+    def __init__(self, max_jump_m=0.7, max_jump_deg=25.0, smoothing=0.05, settle_samples=15):
         self.max_jump = max_jump_m
         self.max_jump_yaw = math.radians(max_jump_deg)
         self.alpha = smoothing
         self.offset = None   # згладжений зсув карти відносно ArduPilot: (dx, dy, dyaw)
+        self.settle_samples = settle_samples
+        self.candidate = None   # новий зсув після стрибка, який ще перевіряється на стабільність
+        self.candidate_count = 0
+
+    def _far(self, a, b):
+        return (math.hypot(a[0] - b[0], a[1] - b[1]) > self.max_jump
+                or abs(normalize_angle(a[2] - b[2])) > self.max_jump_yaw)
 
     def consistent(self, map_xy, map_yaw, ap_xy, ap_yaw):
         """True, якщо карта узгоджена з ArduPilot; згладжений зсув оновлюється лише тоді."""
@@ -23,10 +31,18 @@ class SlamGuard:
         if self.offset is None:
             self.offset = (dx, dy, dyaw)
             return True
+        sample = (dx, dy, dyaw)
+        if self._far(sample, self.offset):
+            # Стрибок. Якщо новий зсув тримається settle_samples вимірів поспіль - це корекція карти.
+            if self.candidate is None or self._far(sample, self.candidate):
+                self.candidate, self.candidate_count = sample, 1
+            else:
+                self.candidate_count += 1
+            if self.candidate_count < self.settle_samples:
+                return False
+            self.offset = self.candidate
+        self.candidate, self.candidate_count = None, 0
         ox, oy, oyaw = self.offset
-        if (math.hypot(dx - ox, dy - oy) > self.max_jump
-                or abs(normalize_angle(dyaw - oyaw)) > self.max_jump_yaw):
-            return False
         a = self.alpha
         self.offset = (ox + a * (dx - ox), oy + a * (dy - oy), oyaw + a * normalize_angle(dyaw - oyaw))
         return True

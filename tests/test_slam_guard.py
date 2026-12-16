@@ -34,3 +34,18 @@ def test_yaw_wraparound():
     g = SlamGuard()
     g.consistent((0, 0), math.pi - 0.05, (0, 0), 0.0)
     assert g.consistent((0, 0), -math.pi + 0.05, (0, 0), 0.0)
+
+
+def test_loop_closure_accepted_after_settling():
+    g = SlamGuard(settle_samples=5)
+    g.consistent((0, 0), 0.0, (0, 0), 0.0)
+    results = [g.consistent((2.0, 0), 0.0, (0, 0), 0.0) for _ in range(5)]
+    assert results == [False, False, False, False, True]  # новий стабільний зсув прийнято
+    assert g.consistent((2.05, 0), 0.0, (0, 0), 0.0)
+
+
+def test_chaotic_jumps_never_accepted():
+    g = SlamGuard(settle_samples=3)
+    g.consistent((0, 0), 0.0, (0, 0), 0.0)
+    for deg in (21, 92, 75, 106, 172, 56, 88, 134):
+        assert not g.consistent((0, 0), math.radians(deg), (0, 0), 0.0)
