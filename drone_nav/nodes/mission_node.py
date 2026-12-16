@@ -60,6 +60,8 @@ class MissionNode(Node):
         self.max_goal_shift = p("max_goal_shift", 1.0).value
         self.map_pose = MapPose(self, p("map_frame", "map").value, p("base_frame", "base_link").value)
         self.last_offset_log = 0.0
+        self.max_yaw_offset = math.radians(p("max_map_yaw_offset_deg", 20.0).value)
+        self.slam_lost_since = None
         self.critical_distance = p("critical_distance", 0.35).value
         self.stop_sector = math.radians(p("stop_sector_deg", 30.0).value)
         self.results_csv = os.path.expanduser(p("results_csv", "~/kursova_results/results.csv").value)
@@ -373,12 +375,30 @@ class MissionNode(Node):
             self.state = State.HOLD
             self.send_goal()
             return
+        if self.slam_orientation_lost():
+            return
         self.send_map_velocity(*self.follower.command(self.position))
 
     def path_is_partial(self):
         """Шлях закінчується далі від цілі, ніж дозволений зсув: це проміжна точка, а не ціль."""
         target = self.targets[self.leg]
         return reach_error(self.path_goal, target) > self.max_goal_shift + 0.15
+
+    def slam_orientation_lost(self):
+        """Карта SLAM різко повернулась відносно ArduPilot (збій Cartographer): летіти за нею
+        небезпечно. Зависаємо; якщо за 5 с не відновилась - аварійна посадка."""
+        offset = abs(normalize_angle(self.autopilot_yaw - self.map_yaw))
+        if offset <= self.max_yaw_offset:
+            self.slam_lost_since = None
+            return False
+        self.stop()
+        now = time.monotonic()
+        if self.slam_lost_since is None:
+            self.slam_lost_since = now
+            self.get_logger().warn(f"SLAM map rotated by {math.degrees(offset):.0f} deg, holding position")
+        elif now - self.slam_lost_since > 5.0:
+            self.abort("SLAM map orientation lost")
+        return True
 
     def obstacle_ahead(self):
         heading = self.follower.heading(self.position)
