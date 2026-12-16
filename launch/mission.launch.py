@@ -20,7 +20,7 @@ def slam_nodes():
     """Стандартний Cartographer з ardupilot_cartographer, але скан береться відфільтрований
     (/scan_filtered): без променів, що при нахилі дрона влучили в підлогу."""
     carto = get_package_share_directory("ardupilot_cartographer")
-    rviz_config = os.path.join(carto, "rviz", "cartographer.rviz")
+    rviz_config = os.path.join(get_package_share_directory("drone_nav"), "config", "kursova.rviz")
     sim_time = {"use_sim_time": True}
     return [
         Node(package="cartographer_ros", executable="cartographer_node", output="screen",
@@ -30,7 +30,7 @@ def slam_nodes():
              remappings=[("/imu", "/imu"), ("/odom", "/odometry"), ("scan", "/scan_filtered")]),
         Node(package="cartographer_ros", executable="cartographer_occupancy_grid_node",
              parameters=[sim_time, {"resolution": 0.05}]),
-        Node(package="rviz2", executable="rviz2", arguments=["-d", rviz_config],
+        Node(package="rviz2", executable="rviz2", arguments=["-d", rviz_config], parameters=[sim_time],
              condition=IfCondition(LaunchConfiguration("rviz"))),
     ]
 
